@@ -1,4 +1,4 @@
-import curses
+import curses, json, os
 
 
 
@@ -67,17 +67,21 @@ def jogo():
         entrada = tela.getch()
         match entrada:
             case curses.KEY_UP:
-                direcao = [-1, 0]
+                if direcao != [+1, 0]:
+                    direcao = [-1, 0]
             case curses.KEY_DOWN:
-                direcao = [+1, 0]
+                if direcao != [-1, 0]:
+                    direcao = [+1, 0]
             case curses.KEY_LEFT:
-                direcao = [0, -1]
+                if direcao != [0, +1]:
+                    direcao = [0, -1]
             case curses.KEY_RIGHT:
-                direcao = [0, +1]
+                if direcao != [0, -1]:
+                    direcao = [0, +1]
 
         cords['y'] += direcao[0]
         cords['x'] += direcao[1]
-        tela.addstr(cords['y'], cords['x'], '@')
+        tela.addstr(cords['y'], cords['x'], '#')
 
         if cords['y'] in [0, 19] or cords['x'] in [0, 64]:
             del tela, placar
@@ -93,26 +97,43 @@ def fim_de_jogo(pontuacao, tentativas):
     tela_final = curses.newwin(linhas_tela_final, colunas_tela_final,
                                (linhas-(linhas_tela_final-2))//2, (colunas-(colunas_tela_final-2))//2)
     
-    tela_final.addstr(1, (colunas_tela_final-10)//2, 'Fim de Jogo!')
+    tela_final.addstr(1, 2, 'Fim de Jogo!'.center(22, ' '))
     tela_final.addstr(3, 2, f'Pontuação{str(pontuacao).rjust(13, '.')}')
     tela_final.addstr(4, 2, f'Tentativas{str(tentativas).rjust(12, '.')}')
     tela_final.addstr(5, 2, f'Total{str(pontuacao//tentativas).rjust(17, '.')}')
-    tela_final.addstr(7, 2, 'Pontuações'.center(22, ' '))
+    tela_final.addstr(7, 2, 'Placar'.center(22, ' '))
     
-    for indice, item in enumerate(lista_pontuacoes):
-        for nome, pontuacao in item.items():
-            tela_final.addstr(9 + indice, 2, f'{str(indice+1).ljust(3, '.')}{nome.ljust(11, '.')}{pontuacao}')
+    for indice, (nome, pontuacao) in enumerate(pontuacoes.items()):
+        tela_final.addstr(9 + indice, 2, f'{str(indice+1).ljust(3, '.')}{nome.ljust(11, '.')}{str(pontuacao).rjust(8, '.')}')
 
     tela_final.box()
     tela_final.getch()
 
 
+def salvar(nome_arquivo, dados):
+    dir = os.path.dirname(__file__)
+    with open(os.path.join(dir, nome_arquivo), 'w') as f:
+        json.dump(dados, f, ensure_ascii=False, indent=4) 
+
+
+
+def carregar(nome_arquivo):
+    dir = os.path.dirname(__file__)
+    with open(os.path.join(dir, nome_arquivo), 'r') as f:
+        dados = json.load(f)
+    return dados
+
+
 def main(stdscr):
     curses.curs_set(0)
 
-    global linhas, colunas, lista_pontuacoes
+    global linhas, colunas, pontuacoes
     linhas, colunas = stdscr.getmaxyx()
-    lista_pontuacoes = [{'Kururu': 99999999}]
+
+    try:
+        pontuacoes = carregar('scores.json')
+    except Exception:
+        pontuacoes = {'Kururu': 99999999}
 
     while True:
         selecionado = menu()
@@ -131,4 +152,3 @@ def main(stdscr):
         stdscr.refresh()
 
 curses.wrapper(main)
-
