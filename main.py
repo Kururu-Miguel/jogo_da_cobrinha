@@ -1,6 +1,7 @@
 import curses
 
 
+
 """
 Deixar isso aqui pra depois
 
@@ -25,7 +26,7 @@ def menu():
         for i, opcao in enumerate(opcoes):
             estilo = curses.A_STANDOUT if i == selecionado else curses.A_NORMAL
             menu.addstr(i+2, 1, opcao.center(colunas_menu-2), estilo)
-        menu.box('|', '=')
+        menu.box()
         #menu.border('|', '|', '=', '=', 'x', 'x', 'x', 'x')
      
         entrada = menu.getch()
@@ -38,7 +39,6 @@ def menu():
                 #return selecionado
                 break
     del menu
-    
     return selecionado
 
 
@@ -50,7 +50,7 @@ def jogo():
     tela.keypad(True)
     tela.nodelay(True)
     pontuacao = 0
-    tentativas = 0
+    tentativas = 1
     direcao = [0, -1]
     cords = {'y': linhas_tela//2, 'x': colunas_tela//2}
 
@@ -62,7 +62,7 @@ def jogo():
 
         placar.addstr(0, 0, f'Pontuação:  {pontuacao}')
         placar.addstr(1, 0, f'Tentativas: {tentativas}')
-        tela.box('|', '=')
+        tela.box()
 
         entrada = tela.getch()
         match entrada:
@@ -78,26 +78,57 @@ def jogo():
         cords['y'] += direcao[0]
         cords['x'] += direcao[1]
         tela.addstr(cords['y'], cords['x'], '@')
+
+        if cords['y'] in [0, 19] or cords['x'] in [0, 64]:
+            del tela, placar
+            return pontuacao, tentativas
         
         tela.refresh()
         placar.refresh()
 
 
+def fim_de_jogo(pontuacao, tentativas):
+    linhas_tela_final = 20
+    colunas_tela_final = 26
+    tela_final = curses.newwin(linhas_tela_final, colunas_tela_final,
+                               (linhas-(linhas_tela_final-2))//2, (colunas-(colunas_tela_final-2))//2)
+    
+    tela_final.addstr(1, (colunas_tela_final-10)//2, 'Fim de Jogo!')
+    tela_final.addstr(3, 2, f'Pontuação{str(pontuacao).rjust(13, '.')}')
+    tela_final.addstr(4, 2, f'Tentativas{str(tentativas).rjust(12, '.')}')
+    tela_final.addstr(5, 2, f'Total{str(pontuacao//tentativas).rjust(17, '.')}')
+    tela_final.addstr(7, 2, 'Pontuações'.center(22, ' '))
+    
+    for indice, item in enumerate(lista_pontuacoes):
+        for nome, pontuacao in item.items():
+            tela_final.addstr(9 + indice, 2, f'{str(indice+1).ljust(3, '.')}{nome.ljust(11, '.')}{pontuacao}')
+
+    tela_final.box()
+    tela_final.getch()
+
+
 def main(stdscr):
     curses.curs_set(0)
 
-    global linhas, colunas
+    global linhas, colunas, lista_pontuacoes
     linhas, colunas = stdscr.getmaxyx()
-    
-    selecionado = menu()
-    match selecionado:
-        case 0:
-            stdscr.clear()
-            stdscr.refresh()
-            jogo()
-        case 1:
-            exit()
+    lista_pontuacoes = [{'Kururu': 99999999}]
 
+    while True:
+        selecionado = menu()
+        match selecionado:
+            case 0:
+                stdscr.clear()
+                stdscr.refresh()
+                pontuacao, tentativas = jogo()
+                stdscr.clear()
+                stdscr.refresh()
+                fim_de_jogo(pontuacao, tentativas)
+            case 1:
+                break
+
+        stdscr.clear()
+        stdscr.refresh()
 
 curses.wrapper(main)
 
