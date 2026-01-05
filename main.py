@@ -1,4 +1,4 @@
-import curses, json, os
+import curses, json, os, random
 
 
 
@@ -45,14 +45,21 @@ def menu():
 def jogo():
     linhas_tela = 20
     colunas_tela = 65
-    tela = curses.newwin(linhas_tela, colunas_tela, (linhas-(linhas_tela-2))//2, (colunas-(colunas_tela-2))//2)
+    tela = curses.newwin(linhas_tela, colunas_tela,
+                         (linhas-(linhas_tela-2))//2, (colunas-(colunas_tela-2))//2)
     placar = curses.newwin(2, colunas_tela, linhas_tela+8, (colunas-(colunas_tela-2))//2)
     tela.keypad(True)
     tela.nodelay(True)
     pontuacao = 0
     tentativas = 1
     direcao = [0, -1]
-    cords = {'y': linhas_tela//2, 'x': colunas_tela//2}
+    cords_player = {'y': linhas_tela//2, 
+                    'x': colunas_tela//2}
+    cords_maca = {'y': random.randint(1, 18),
+                  'x': random.randint(1, 63)}
+    macas = 0
+    ultima_cords = []
+    #ultima_cords.extend(' ' * 1216)
 
     while True:
         curses.napms(200)
@@ -60,33 +67,45 @@ def jogo():
         tela.erase()
         placar.erase()
 
-        placar.addstr(0, 0, f'Pontuação:  {pontuacao}')
-        placar.addstr(1, 0, f'Tentativas: {tentativas}')
-        tela.box()
-
         entrada = tela.getch()
         match entrada:
-            case curses.KEY_UP:
-                if direcao != [+1, 0]:
-                    direcao = [-1, 0]
-            case curses.KEY_DOWN:
-                if direcao != [-1, 0]:
-                    direcao = [+1, 0]
-            case curses.KEY_LEFT:
-                if direcao != [0, +1]:
-                    direcao = [0, -1]
-            case curses.KEY_RIGHT:
-                if direcao != [0, -1]:
-                    direcao = [0, +1]
+            case curses.KEY_UP    if direcao != [1, 0]:  direcao = [-1, 0]
+            case curses.KEY_DOWN  if direcao != [-1, 0]: direcao = [1, 0]
+            case curses.KEY_LEFT  if direcao != [0, 1]:  direcao = [0, -1]
+            case curses.KEY_RIGHT if direcao != [0, -1]: direcao = [0, 1]
+        
+        ultima_cords.append({'y': cords_player['y'],
+                             'x': cords_player['x']})
 
-        cords['y'] += direcao[0]
-        cords['x'] += direcao[1]
-        tela.addstr(cords['y'], cords['x'], '#')
-
-        if cords['y'] in [0, 19] or cords['x'] in [0, 64]:
+        cords_player['y'] += direcao[0]
+        cords_player['x'] += direcao[1]
+        
+        if cords_player['y'] in [0, 19] or cords_player['x'] in [0, 64]:
             del tela, placar
             return pontuacao, tentativas
-        
+        if cords_player == cords_maca:
+            while True:
+                cords_maca = {'y': random.randint(1, 18),
+                              'x': random.randint(1, 63)}
+                if cords_maca not in ultima_cords:
+                    break
+            macas += 1
+            pontuacao += 100
+        elif len(ultima_cords) > macas:
+            ultima_cords.pop(0)
+        if cords_player in ultima_cords:
+            del tela, placar
+            return pontuacao, tentativas
+
+
+        for i in ultima_cords:
+            tela.addstr(i['y'], i['x'], '#')
+        placar.addstr(0, 0, f'Pontuação:  {pontuacao}')
+        placar.addstr(1, 0, f'Tentativas: {tentativas}')
+        tela.addstr(cords_maca['y'], cords_maca['x'], '.')
+        tela.addstr(cords_player['y'], cords_player['x'], '@', curses.A_BOLD)
+        tela.box()
+                
         tela.refresh()
         placar.refresh()
 
@@ -113,8 +132,7 @@ def fim_de_jogo(pontuacao, tentativas):
 def salvar(nome_arquivo, dados):
     dir = os.path.dirname(__file__)
     with open(os.path.join(dir, nome_arquivo), 'w') as f:
-        json.dump(dados, f, ensure_ascii=False, indent=4) 
-
+        json.dump(dados, f, ensure_ascii=False, indent=4)
 
 
 def carregar(nome_arquivo):
@@ -151,4 +169,8 @@ def main(stdscr):
         stdscr.clear()
         stdscr.refresh()
 
-curses.wrapper(main)
+if __name__ == '__main__':
+    try:
+        curses.wrapper(main)
+    except KeyboardInterrupt:
+        exit()
