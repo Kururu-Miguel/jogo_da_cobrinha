@@ -1,4 +1,4 @@
-import curses, json, os, random
+import curses, json, os, random, curses.textpad
 
 
 
@@ -60,6 +60,7 @@ def jogo():
     macas = 0
     ultima_cords = []
     #ultima_cords.extend(' ' * 1216)
+    nome = pedir_nome()
 
     while True:
         curses.napms(200)
@@ -82,7 +83,7 @@ def jogo():
         
         if cords_player['y'] in [0, 19] or cords_player['x'] in [0, 64]:
             del tela, placar
-            return pontuacao, tentativas
+            return nome, pontuacao, tentativas
         if cords_player == cords_maca:
             while True:
                 cords_maca = {'y': random.randint(1, 18),
@@ -90,12 +91,12 @@ def jogo():
                 if cords_maca not in ultima_cords:
                     break
             macas += 1
-            pontuacao += 100
+            pontuacao += 1000
         elif len(ultima_cords) > macas:
             ultima_cords.pop(0)
         if cords_player in ultima_cords:
             del tela, placar
-            return pontuacao, tentativas
+            return nome, pontuacao, tentativas
 
 
         for i in ultima_cords:
@@ -110,23 +111,35 @@ def jogo():
         placar.refresh()
 
 
-def fim_de_jogo(pontuacao, tentativas):
+def fim_de_jogo(nome, pontuacao, tentativas):
     linhas_tela_final = 20
     colunas_tela_final = 26
     tela_final = curses.newwin(linhas_tela_final, colunas_tela_final,
                                (linhas-(linhas_tela_final-2))//2, (colunas-(colunas_tela_final-2))//2)
-    
+
+    pontuacao_total = pontuacao*800//tentativas
+    if pontuacao_total > min(pontuacoes.values()):
+        pontuacoes.pop(min(pontuacoes, key=pontuacoes.get))
+        pontuacoes[nome] = pontuacao_total
+    pontuacoes_organizadas = dict(sorted(pontuacoes.items(), key=lambda item: item[1], reverse=True))
+    curses.init_pair(1, curses.COLOR_YELLOW, curses.COLOR_BLACK)
+    AMARELO = curses.color_pair(1)
+
     tela_final.addstr(1, 2, 'Fim de Jogo!'.center(22, ' '))
     tela_final.addstr(3, 2, f'Pontuação{str(pontuacao).rjust(13, '.')}')
     tela_final.addstr(4, 2, f'Tentativas{str(tentativas).rjust(12, '.')}')
-    tela_final.addstr(5, 2, f'Total{str(pontuacao//tentativas).rjust(17, '.')}')
+    tela_final.addstr(5, 2, f'Total{str(pontuacao_total).rjust(17, '.')}')
     tela_final.addstr(7, 2, 'Placar'.center(22, ' '))
     
-    for indice, (nome, pontuacao) in enumerate(pontuacoes.items()):
-        tela_final.addstr(9 + indice, 2, f'{str(indice+1).ljust(3, '.')}{nome.ljust(11, '.')}{str(pontuacao).rjust(8, '.')}')
+    for indice, (Nome, pontuacao) in enumerate(pontuacoes_organizadas.items()):
+        tela_final.attron(AMARELO | curses.A_BLINK) if Nome == nome else None
+        tela_final.addstr(9 + indice, 2, f'{str(indice+1).ljust(3, '.')}{Nome.ljust(11, '.')}{str(pontuacao).rjust(8, '.')}')
+        tela_final.attroff(AMARELO | curses.A_BLINK)
 
     tela_final.box()
     tela_final.getch()
+
+    salvar('scores.json', pontuacoes_organizadas)
 
 
 def salvar(nome_arquivo, dados):
@@ -140,6 +153,21 @@ def carregar(nome_arquivo):
     with open(os.path.join(dir, nome_arquivo), 'r') as f:
         dados = json.load(f)
     return dados
+
+
+def pedir_nome():
+    tela = curses.newwin(4, 16, (linhas-(4-2))//2, (colunas-(16-2))//2)
+    sla = tela.derwin(1, 9, 4//2, (16-8)//2)
+
+    tela.addstr(0, 0, 'Qual seu Nome?')
+    curses.textpad.rectangle(tela, 1, 0, 3, 14)
+    caixa = curses.textpad.Textbox(sla)
+
+    tela.refresh()
+
+    caixa.edit()
+
+    return caixa.gather().strip() 
 
 
 def main(stdscr):
@@ -159,10 +187,10 @@ def main(stdscr):
             case 0:
                 stdscr.clear()
                 stdscr.refresh()
-                pontuacao, tentativas = jogo()
+                nome, pontuacao, tentativas = jogo()
                 stdscr.clear()
                 stdscr.refresh()
-                fim_de_jogo(pontuacao, tentativas)
+                fim_de_jogo(nome, pontuacao, tentativas)
             case 1:
                 break
 
